@@ -1,0 +1,57 @@
+name: Deploy preview
+
+# Builds the feat/astro branch of wolkowyski/wolkowyski.github.io and publishes it here, at
+# https://wolkowyski.github.io/portafolio-nuevo/. That repository is public, so the checkout needs
+# no token or secret; this repository's Pages source has to be "GitHub Actions".
+# It runs every six hours, on a push here, and by hand from the Actions tab right after a push there.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: wolkowyski/wolkowyski.github.io
+          ref: feat/astro
+          persist-credentials: false
+      - id: pages
+        uses: actions/configure-pages@v6.0.0
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          ASTRO_TELEMETRY_DISABLED: "1"
+          SITE: ${{ steps.pages.outputs.origin }}
+          BASE: ${{ steps.pages.outputs.base_path }}/
+      - uses: actions/upload-pages-artifact@v5.0.1
+        with:
+          path: dist/
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5.0.1
